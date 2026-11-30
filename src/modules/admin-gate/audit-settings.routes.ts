@@ -3,6 +3,7 @@ import { db, isPostgresConnected, memoryStore } from '../../config/db';
 import { mqttClient, publishRealtimeEvent } from '../../config/mqtt';
 import { processHardwareRfidEvent, HardwareSource } from '../../config/hardwareMqttBridge';
 import { errorResponse, okResponse } from '../../shared';
+import { authenticate, requireRoles } from '../../middleware/auth';
 
 export async function registerAuditSettingsRoutes(app: FastifyInstance) {
   // 7. GET Riwayat Audit Log Keamanan Sistem
@@ -191,7 +192,7 @@ export async function registerAuditSettingsRoutes(app: FastifyInstance) {
     return { status: 'ok', success: true, data: enriched };
   });
 
-  app.put('/api/settings', async (request, reply) => {
+  app.put('/api/settings', { preHandler: [authenticate, requireRoles('ADMIN', 'SUPERVISOR')] }, async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     const warehouseName = String(body.warehouse_name || 'Gudang Utama Jakarta Pusat').trim();
     const rfidFrequency = String(body.rfid_frequency || '920 - 923 MHz (Indonesia)').trim();

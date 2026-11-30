@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { db, isPostgresConnected } from '../../config/db';
 import { okResponse, errorResponse, isValidUuid } from '../../shared';
+import { authenticate, requireRoles } from '../../middleware/auth';
 
 interface MemoryAsset {
   id: string;
@@ -172,8 +173,10 @@ export async function assetsRoutes(app: FastifyInstance) {
     return okResponse({ items: enriched, summary });
   });
 
+  const canMutateAssets = [authenticate, requireRoles('ADMIN', 'SUPERVISOR', 'WAREHOUSE_STAFF', 'OPERATOR')];
+
   // 2. POST Tambah Aset Baru
-  app.post('/api/assets', async (request, reply) => {
+  app.post('/api/assets', { preHandler: canMutateAssets }, async (request, reply) => {
     const body = (request.body as Record<string, any>) || {};
     const name = String(body.name || '').trim();
     if (!name) {
@@ -238,7 +241,7 @@ export async function assetsRoutes(app: FastifyInstance) {
   });
 
   // 3. POST Pinjam Aset (Check-out)
-  app.post('/api/assets/:id/checkout', async (request, reply) => {
+  app.post('/api/assets/:id/checkout', { preHandler: canMutateAssets }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = (request.body as Record<string, any>) || {};
     const borrowerName = String(body.borrower_name || '').trim();
@@ -289,7 +292,7 @@ export async function assetsRoutes(app: FastifyInstance) {
   });
 
   // 4. POST Pengembalian Aset (Check-in)
-  app.post('/api/assets/:id/return', async (request, reply) => {
+  app.post('/api/assets/:id/return', { preHandler: canMutateAssets }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = (request.body as Record<string, any>) || {};
     const conditionNotes = String(body.condition_notes || 'Kondisi baik').trim();
@@ -320,7 +323,7 @@ export async function assetsRoutes(app: FastifyInstance) {
   });
 
   // 5. POST Catat Maintenance Aset
-  app.post('/api/assets/:id/maintenance', async (request, reply) => {
+  app.post('/api/assets/:id/maintenance', { preHandler: canMutateAssets }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = (request.body as Record<string, any>) || {};
     const serviceType = String(body.service_type || '').trim();

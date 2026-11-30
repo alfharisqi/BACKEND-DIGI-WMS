@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { db, isPostgresConnected, memoryStore } from '../../config/db';
 import { publishRealtimeEvent } from '../../config/mqtt';
-import { generateToken, authenticate } from '../../middleware/auth';
+import { generateToken, authenticate, requireRoles } from '../../middleware/auth';
 
 export async function registerAuthUsersRoutes(app: FastifyInstance) {
 
@@ -169,7 +169,7 @@ export async function registerAuthUsersRoutes(app: FastifyInstance) {
   });
 
   // 5. POST Tambah Pengguna Baru (Manajemen Staf Gudang oleh Orang 4)
-  app.post('/api/users', async (request, reply) => {
+  app.post('/api/users', { preHandler: [authenticate, requireRoles('ADMIN', 'SUPERVISOR')] }, async (request, reply) => {
     const {
       username,
       password = '123456',
@@ -267,7 +267,7 @@ export async function registerAuthUsersRoutes(app: FastifyInstance) {
   });
 
   // 5B. PUT Edit Data Pengguna & Reset Password (Password Otomatis Di-hash)
-  app.put('/api/users/:id', async (request, reply) => {
+  app.put('/api/users/:id', { preHandler: [authenticate, requireRoles('ADMIN', 'SUPERVISOR')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { full_name, role, password } = request.body as {
       full_name?: string;
@@ -358,7 +358,7 @@ export async function registerAuthUsersRoutes(app: FastifyInstance) {
   });
 
   // 6. PATCH Aktifkan / Nonaktifkan Status Pengguna
-  app.patch('/api/users/:id/toggle', async (request, reply) => {
+  app.patch('/api/users/:id/toggle', { preHandler: [authenticate, requireRoles('ADMIN', 'SUPERVISOR')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     if (isPostgresConnected) {
@@ -408,7 +408,7 @@ export async function registerAuthUsersRoutes(app: FastifyInstance) {
   });
 
   // 6B. DELETE Hapus Pengguna
-  app.delete('/api/users/:id', async (request, reply) => {
+  app.delete('/api/users/:id', { preHandler: [authenticate, requireRoles('ADMIN', 'SUPERVISOR')] }, async (request, reply) => {
     const { id } = request.params as { id: string };
 
     if (isPostgresConnected) {
