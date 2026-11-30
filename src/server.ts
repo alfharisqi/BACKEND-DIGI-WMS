@@ -10,6 +10,7 @@ import { pickingRoutes } from './modules/picking';
 import { inventoryRoutes, outboundRoutes } from './modules/inventory';
 import { opnameRoutes, posRoutes } from './modules/pos-opname';
 import { adminGateRoutes } from './modules/admin-gate';
+import { assetsRoutes } from './modules/assets';
 
 const isolatedDevelopment = process.env.DIGIWMS_LOCAL_DEV === '1';
 
@@ -80,6 +81,7 @@ async function bootstrap() {
   await app.register(opnameRoutes);     // Stock Opname Handheld
   await app.register(posRoutes);        // Kasir POS & Retur
   await app.register(adminGateRoutes);  // Dashboard, Auth/RBAC, Audit, Gate & Master Box
+  await app.register(assetsRoutes);     // Manajemen Aset, Peminjaman, Maintenance & Penyusutan
   await app.register(outboundRoutes);   // Outbound & Mutasi Stok
 
   // 3. Cek Koneksi Database PostgreSQL & Inisialisasi Broker EMQX
