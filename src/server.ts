@@ -5,13 +5,11 @@ import path from 'path';
 import { checkDatabaseConnection } from './config/db';
 import { initMqttClient } from './config/mqtt';
 import { registerActivityAuditHook } from './config/auditHook';
-import { orang1InboundRoutes } from './modules/orang1-inbound/routes';
-import { orang1PickingRoutes } from './modules/orang1-picking/routes';
-import { orang2InventoryRoutes } from './modules/orang2-inventory/routes';
-import { orang3OpnameRoutes } from './modules/orang3-opname/routes';
-import { orang3PosRoutes } from './modules/orang3-opname/pos.routes';
-import { orang4DashboardRoutes } from './modules/orang4-dashboard/routes';
-import { outboundRoutes } from './modules/orang2-inventory/outbound.routes';
+import { inboundRoutes } from './modules/inbound';
+import { pickingRoutes } from './modules/picking';
+import { inventoryRoutes, outboundRoutes } from './modules/inventory';
+import { opnameRoutes, posRoutes } from './modules/pos-opname';
+import { adminGateRoutes } from './modules/admin-gate';
 
 const isolatedDevelopment = process.env.DIGIWMS_LOCAL_DEV === '1';
 
@@ -74,15 +72,15 @@ async function bootstrap() {
 
   app.get('/favicon.ico', async (_req, reply) => reply.code(204).send());
 
-  // 2. Daftarkan Activity Audit Hook & modul seluruh tim
+  // 2. Daftarkan Activity Audit Hook & seluruh modul domain DIGI WMS
   registerActivityAuditHook(app);
-  await app.register(orang1InboundRoutes); // Orang 1: Master SKU, Tagging & Inbound GRN
-  await app.register(orang1PickingRoutes);
-  await app.register(orang2InventoryRoutes); // Orang 2: Rak, Putaway & Stock Movement Ledger
-  await app.register(orang3OpnameRoutes); // Orang 3: Sesi Opname Handheld & Rekonsiliasi
-  await app.register(orang3PosRoutes); // Orang 3: Kasir POS & Modul Retur
-  await app.register(orang4DashboardRoutes); // Orang 4: Health Check, Dashboard KPI & Users
-  await app.register(outboundRoutes); // Orang 2: Outbound & Mutasi Stok
+  await app.register(inboundRoutes);    // Master SKU, GRN & Tag RFID
+  await app.register(pickingRoutes);    // Picking & Packing
+  await app.register(inventoryRoutes);  // Rak, Putaway & Stock Ledger
+  await app.register(opnameRoutes);     // Stock Opname Handheld
+  await app.register(posRoutes);        // Kasir POS & Retur
+  await app.register(adminGateRoutes);  // Dashboard, Auth/RBAC, Audit, Gate & Master Box
+  await app.register(outboundRoutes);   // Outbound & Mutasi Stok
 
   // 3. Cek Koneksi Database PostgreSQL & Inisialisasi Broker EMQX
   await checkDatabaseConnection();
