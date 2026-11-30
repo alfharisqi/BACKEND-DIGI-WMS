@@ -20,7 +20,7 @@ export async function registerReportsRoutes(app: FastifyInstance) {
     if (isPostgresConnected) {
       const stockRows = await getAggregatedStockByProduct();
       const stockMap = new Map(stockRows.map((s) => [String(s.product_id), s]));
-      const prodRes = await db.query('SELECT id, sku, name, category, price_idr, min_stock FROM public.products ORDER BY name ASC');
+      const prodRes = await db.query('SELECT id, sku, name, category, price_idr, min_stock_threshold FROM public.products ORDER BY name ASC');
       stockValuation = prodRes.rows.map((p) => {
         const agg = stockMap.get(String(p.id));
         const inRackQty = Number(agg?.in_rack_stock ?? 0);
@@ -40,15 +40,19 @@ export async function registerReportsRoutes(app: FastifyInstance) {
         };
       });
 
-      const movRes = await db.query(`
-        SELECT sm.id, sm.movement_type, sm.qty_delta, sm.reference_doc, sm.notes, sm.created_at,
-               p.sku, p.name AS product_name
-        FROM public.stock_movements sm
-        LEFT JOIN public.products p ON sm.product_id = p.id
-        ORDER BY sm.created_at DESC
-        LIMIT 100
-      `);
-      movements = movRes.rows;
+      try {
+        const movRes = await db.query(`
+          SELECT sm.id, sm.movement_type, sm.qty_change AS qty_delta, sm.reference_doc, sm.qty_label AS notes, sm.created_at,
+                 COALESCE(p.sku, sm.sku) AS sku, p.name AS product_name
+          FROM public.stock_movements sm
+          LEFT JOIN public.products p ON sm.product_id = p.id
+          ORDER BY sm.created_at DESC
+          LIMIT 100
+        `);
+        movements = movRes.rows;
+      } catch {
+        movements = [];
+      }
 
       try {
         const opRes = await db.query(`
@@ -88,7 +92,7 @@ export async function registerReportsRoutes(app: FastifyInstance) {
 
       try {
         const retRes = await db.query(`
-          SELECT COALESCE(SUM(ABS(qty_delta) * COALESCE(p.price_idr, 0)), 0) AS total_return_val
+          SELECT COALESCE(SUM(ABS(sm.qty_change) * COALESCE(p.price_idr, 0)), 0) AS total_return_val
           FROM public.stock_movements sm
           LEFT JOIN public.products p ON sm.product_id = p.id
           WHERE sm.movement_type = 'RETURN_RESTOCK'
