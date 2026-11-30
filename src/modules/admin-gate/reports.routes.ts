@@ -20,13 +20,13 @@ export async function registerReportsRoutes(app: FastifyInstance) {
     if (isPostgresConnected) {
       const stockRows = await getAggregatedStockByProduct();
       const stockMap = new Map(stockRows.map((s) => [String(s.product_id), s]));
-      const prodRes = await db.query('SELECT id, sku, name, category, price_idr, min_stock_threshold FROM public.products ORDER BY name ASC');
+      const prodRes = await db.query('SELECT * FROM public.products ORDER BY name ASC');
       stockValuation = prodRes.rows.map((p) => {
         const agg = stockMap.get(String(p.id));
         const inRackQty = Number(agg?.in_rack_stock ?? 0);
         const stagingQty = Number(agg?.staging_stock ?? 0);
         const totalQty = inRackQty + stagingQty;
-        const unitPrice = Number(p.price_idr || 0);
+        const unitPrice = Number(p.price ?? p.price_idr ?? 0);
         return {
           id: p.id,
           sku: p.sku,
@@ -92,7 +92,7 @@ export async function registerReportsRoutes(app: FastifyInstance) {
 
       try {
         const retRes = await db.query(`
-          SELECT COALESCE(SUM(ABS(sm.qty_change) * COALESCE(p.price_idr, 0)), 0) AS total_return_val
+          SELECT COALESCE(SUM(ABS(sm.qty_change) * COALESCE(p.price, 0)), 0) AS total_return_val
           FROM public.stock_movements sm
           LEFT JOIN public.products p ON sm.product_id = p.id
           WHERE sm.movement_type = 'RETURN_RESTOCK'
