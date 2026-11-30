@@ -26,7 +26,7 @@ export async function registerReportsRoutes(app: FastifyInstance) {
         const inRackQty = Number(agg?.in_rack_stock ?? 0);
         const stagingQty = Number(agg?.staging_stock ?? 0);
         const totalQty = inRackQty + stagingQty;
-        const unitPrice = Number(p.price ?? p.price_idr ?? 0);
+        const unitPrice = Number(p.unit_price ?? p.price ?? p.price_idr ?? 0);
         return {
           id: p.id,
           sku: p.sku,
@@ -56,20 +56,23 @@ export async function registerReportsRoutes(app: FastifyInstance) {
 
       try {
         const opRes = await db.query(`
-          SELECT id, zone_code, status, expected_count, scanned_count, created_at
-          FROM public.stocktake_sessions
+          SELECT * FROM public.stocktake_sessions
           ORDER BY created_at DESC
           LIMIT 50
         `);
-        opnameSessions = opRes.rows;
+        opnameSessions = opRes.rows.map((o) => ({
+          ...o,
+          zone_code: o.zone_code ?? o.zone ?? '-',
+          expected_count: Number(o.expected_count ?? o.total_expected ?? 0),
+          scanned_count: Number(o.scanned_count ?? o.total_scanned ?? 0),
+        }));
       } catch {
         opnameSessions = [];
       }
 
       try {
         const alarmRes = await db.query(`
-          SELECT id, epc, severity, message, status, created_at
-          FROM public.alarms
+          SELECT * FROM public.alarms
           ORDER BY created_at DESC
           LIMIT 100
         `);
@@ -80,19 +83,24 @@ export async function registerReportsRoutes(app: FastifyInstance) {
 
       try {
         const salesRes = await db.query(`
-          SELECT id, invoice_no, customer_name, payment_method, total_amount, status, created_at
-          FROM public.sales
+          SELECT * FROM public.sales
           ORDER BY created_at DESC
           LIMIT 100
         `);
-        posSales = salesRes.rows;
+        posSales = salesRes.rows.map((s) => ({
+          ...s,
+          invoice_no: s.invoice_no ?? s.invoice_number ?? s.id,
+          customer_name: s.customer_name ?? 'Umum',
+          payment_method: s.payment_method ?? s.payment ?? '-',
+          total_amount: Number(s.total_amount ?? s.total ?? 0),
+        }));
       } catch {
         posSales = [];
       }
 
       try {
         const retRes = await db.query(`
-          SELECT COALESCE(SUM(ABS(sm.qty_change) * COALESCE(p.price, 0)), 0) AS total_return_val
+          SELECT COALESCE(SUM(ABS(sm.qty_change) * COALESCE(p.unit_price, 0)), 0) AS total_return_val
           FROM public.stock_movements sm
           LEFT JOIN public.products p ON sm.product_id = p.id
           WHERE sm.movement_type = 'RETURN_RESTOCK'
