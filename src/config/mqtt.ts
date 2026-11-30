@@ -1,6 +1,7 @@
 import mqtt, { MqttClient } from 'mqtt';
 import dotenv from 'dotenv';
 import path from 'path';
+import { registerHardwareMqttBridge } from './hardwareMqttBridge';
 
 if (process.env.DIGIWMS_LOCAL_DEV !== '1') dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
@@ -24,12 +25,26 @@ export function initMqttClient(): MqttClient {
     hasLoggedOfflineNotice = false;
     console.log(`[EMQX MQTT] Terhubung ke broker ${BROKER_URL} sebagai ${CLIENT_ID}`);
 
-    mqttClient?.subscribe(['digiwms/#', 'wms/opname/+/scan', 'wms/gate/+/read'], (err) => {
-      if (!err) {
-        console.log('[EMQX MQTT] Aktif mendengarkan topik: digiwms/#, wms/opname/+/scan & wms/gate/+/read');
+    mqttClient?.subscribe(
+      [
+        'digiwms/#',
+        'wms/opname/+/scan',
+        'wms/gate/+/read',
+        'wms/pos/reader/scan',
+        'wms/encoder/read',
+        'wms/picking/reader/scan',
+      ],
+      (err) => {
+        if (!err) {
+          console.log(
+            '[EMQX MQTT] Aktif mendengarkan topik hardware: wms/gate/+/read, wms/pos/reader/scan, wms/encoder/read, wms/picking/reader/scan'
+          );
+        }
       }
-    });
+    );
   });
+
+  registerHardwareMqttBridge(mqttClient);
 
   mqttClient.on('error', () => {
     if (!hasLoggedOfflineNotice) {

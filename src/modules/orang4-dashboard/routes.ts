@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { db, isPostgresConnected, memoryStore, getCalculatedLedgerStock } from '../../config/db';
 import { mqttClient, publishRealtimeEvent } from '../../config/mqtt';
+import { processHardwareRfidEvent, HardwareSource } from '../../config/hardwareMqttBridge';
 import { generateToken, authenticate, requireRoles } from '../../middleware/auth';
 import { registerBoxRoutes } from './boxes.routes';
 import { GateAuthorizationError, lockGateAuthorization, recordGateAuthorization } from '../gate-authorization';
@@ -1017,6 +1018,30 @@ export async function orang4DashboardRoutes(app: FastifyInstance) {
     });
 
     return { status: 'ok', success: true, data: savedSettings };
+  });
+
+  // 9a. POST Bridge Pembacaan Perangkat Keras RFID (Serial/USB/Local Bridge -> MQTT & Gate)
+  app.post('/api/hardware/rfid-event', async (request, reply) => {
+    const body = (request.body as Record<string, unknown>) || {};
+    const source = String(body.source || '').toLowerCase() as HardwareSource;
+    if (!['encoder', 'pos', 'picking', 'gate'].includes(source)) {
+      return reply.status(400).send({
+        status: 'error',
+        success: false,
+        message: 'Parameter source wajib berupa encoder, pos, picking, atau gate.',
+      });
+    }
+    const result = await processHardwareRfidEvent({
+      source,
+      epc: String(body.epc || ''),
+      rssi: typeof body.rssi === 'number' ? body.rssi : undefined,
+      antenna_id: body.antenna_id ? String(body.antenna_id) : undefined,
+      device_id: body.device_id ? String(body.device_id) : undefined,
+    });
+    if (result.status === 'INVALID_EPC') {
+      return reply.status(400).send({ ...result, status: 'error', success: false });
+    }
+    return { status: 'ok', success: true, data: result };
   });
 
   // 9. POST Tes Broadcast Pesan Real-time via EMQX MQTT

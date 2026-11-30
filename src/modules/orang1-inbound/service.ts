@@ -195,13 +195,16 @@ export class InboundService {
     });
     return value ? { ...result[0], audit_history: await this.repo.history('tag', value) } : result;
   }
-  private event(tag: Row, item: Row, product: Row) {
+  private event(tag: Row, item: Row, product: Row, mode: 'simulation' | 'hardware' = 'simulation') {
     // Database commit is already complete. Broker failure cannot undo saved data.
-    try { this.publish('wms/tags/encoded', { epc: tag.epc, product_id: product.id, tag_id: tag.id, item_id: item.id, status: 'ENCODED', mode: 'simulation', hardware_confirmed: false }); }
+    try { this.publish('wms/tags/encoded', { epc: tag.epc, product_id: product.id, tag_id: tag.id, item_id: item.id, status: 'ENCODED', mode, hardware_confirmed: mode === 'hardware' }); }
     catch { /* Best effort MQTT; durable outbox is a separate future integration. */ }
   }
   private async registerEncoding(repo: Repository, b: Row) {
-    if (b.mode !== undefined && b.mode !== 'simulation') fail(409, 'Encoding hardware belum didukung: reader/SDK dan konfirmasi perangkat belum tersedia.');
+    const mode: 'simulation' | 'hardware' = b.mode === 'hardware' ? 'hardware' : 'simulation';
+    if (b.mode !== undefined && !['simulation', 'hardware'].includes(String(b.mode))) {
+      fail(400, 'Mode encoding harus berupa simulation atau hardware.');
+    }
     if (b.status !== undefined && b.status !== 'ENCODED') fail(409, 'Registrasi meja hanya menghasilkan status ENCODED.');
     const epc = epcInput(b.epc_custom !== undefined ? b.epc_custom : b.epc);
     const type = tagType(b.type !== undefined ? b.type : 'STANDARD_LABEL');
@@ -231,13 +234,13 @@ export class InboundService {
     const tag = await repo.insert('tags', { epc, ...await this.tagFields(repo, type), status: 'ENCODED', ...auditFields });
     const linkage = modern ? { grn_line_id: line?.id ?? null, inbound_purpose: line ? 'RECEIPT' : b.inbound_purpose } : {};
     const item = await repo.insert('items', await this.itemFields(repo, { product_id: product.id, tag_id: tag.id, grn_id: grn?.id ?? null, ...linkage }));
-    await this.audit(repo, 'tag', tag.id, 'ENCODE_SIMULATION', null, { ...tag, product_id: product.id, item_id: item.id, grn_id: item.grn_id, ...linkage });
-    return { tag, item, product };
+    await this.audit(repo, 'tag', tag.id, mode === 'hardware' ? 'ENCODE_HARDWARE' : 'ENCODE_SIMULATION', null, { ...tag, product_id: product.id, item_id: item.id, grn_id: item.grn_id, ...linkage });
+    return { tag, item, product, mode };
   }
 
   private encodingResponse(result: Awaited<ReturnType<InboundService['registerEncoding']>>) {
-    this.event(result.tag, result.item, result.product);
-    return { tag: { ...result.tag, type: canonicalTagType(result.tag.type ?? result.tag.tag_type), product_id: result.product.id, sku: result.product.sku, product_name: result.product.name }, item: result.item, mode: 'simulation', hardware_confirmed: false };
+    this.event(result.tag, result.item, result.product, result.mode);
+    return { tag: { ...result.tag, type: canonicalTagType(result.tag.type ?? result.tag.tag_type), product_id: result.product.id, sku: result.product.sku, product_name: result.product.name }, item: result.item, mode: result.mode, hardware_confirmed: result.mode === 'hardware' };
   }
   async encode(b: Row) {
     const result = await this.repo.transaction(repo => this.registerEncoding(repo, b));
