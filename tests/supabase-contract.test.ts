@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import { qaInboundHeaders } from './inbound-session';
 import { createSupabaseQa } from './qa-supabase';
-import { orang1InboundRoutes } from '../src/modules/orang1-inbound/routes';
+import { orang1InboundRoutes } from '../src/modules/inbound/routes';
 
 for (const expanded of [false, true]) describe(`Supabase UUID contract / ${expanded ? 'QA capability statuses' : 'exact Production status constraints'}`, { skip: !process.env.ORANG1_TEST_DATABASE_URL }, () => {
   let qa: Awaited<ReturnType<typeof createSupabaseQa>>, app: ReturnType<typeof Fastify>;

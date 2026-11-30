@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { Pool } from 'pg';
-import { packingFields } from '../../src/modules/orang1-picking/contract';
-import { PackingRepository } from '../../src/modules/orang1-picking/packing';
+import { packingFields } from '../../src/modules/picking/contract';
+import { PackingRepository } from '../../src/modules/picking/packing';
 
 const orderId = randomUUID();
 const session = { id: randomUUID(), role: 'WAREHOUSE_STAFF' };

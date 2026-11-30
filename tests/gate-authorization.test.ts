@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Fastify from 'fastify';
 import { checkDatabaseConnection, db } from '../src/config/db';
-import { orang4DashboardRoutes } from '../src/modules/orang4-dashboard/routes';
+import { orang4DashboardRoutes } from '../src/modules/admin-gate/routes';
 
 const id = '06108017-dbb8-482d-9387-b48fcbcadb01';
 const epc = 'A'.repeat(24);

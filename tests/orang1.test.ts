@@ -4,10 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { Pool } from 'pg';
-import { orang1InboundRoutes } from '../src/modules/orang1-inbound/routes';
-import { MemoryRepository, PostgresRepository, Repository } from '../src/modules/orang1-inbound/repository';
+import { orang1InboundRoutes } from '../src/modules/inbound/routes';
+import { MemoryRepository, PostgresRepository, Repository } from '../src/modules/inbound/repository';
 import { qaInboundActor, qaInboundHeaders, addQaInboundAccount } from './inbound-session';
-import { Row } from '../src/modules/orang1-inbound/validation';
+import { Row } from '../src/modules/inbound/validation';
 
 const uuid1 = '18b635db-0ec3-41b1-a1ec-e15da1438ce2';
 const uuid2 = '28b635db-0ec3-41b1-a1ec-e15da1438ce2';

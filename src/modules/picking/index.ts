@@ -1,2 +1,2 @@
-export { orang1PickingRoutes, orang1PickingRoutes as pickingRoutes } from '../orang1-picking/routes';
-export * from '../orang1-picking/contract';
+export { orang1PickingRoutes, orang1PickingRoutes as pickingRoutes } from './routes';
+export * from './contract';

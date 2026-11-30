@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import { qaInboundActor, qaInboundHeaders } from './inbound-session';
-import { orang1InboundRoutes } from '../src/modules/orang1-inbound/routes';
-import { MemoryRepository } from '../src/modules/orang1-inbound/repository';
+import { orang1InboundRoutes } from '../src/modules/inbound/routes';
+import { MemoryRepository } from '../src/modules/inbound/repository';
 
 const productId='6bd2bf20-a925-4abb-8cfa-188d234883a8';
 async function qa() {

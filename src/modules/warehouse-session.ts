@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { uuidPattern } from './orang1-picking/contract';
+import { uuidPattern } from './picking/contract';
 
 const warehouseRoles = ['ADMIN', 'SUPERVISOR', 'WAREHOUSE_STAFF', 'OPERATOR'];
 type Reject = (status: number, message: string) => never;

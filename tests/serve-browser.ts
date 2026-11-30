@@ -2,9 +2,9 @@
 // Frontend: set VITE_API_URL=http://127.0.0.1:5001/api only in the test process.
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
-import { orang1InboundRoutes } from '../src/modules/orang1-inbound/routes';
-import { MemoryRepository } from '../src/modules/orang1-inbound/repository';
-import { orang4DashboardRoutes } from '../src/modules/orang4-dashboard/routes';
+import { orang1InboundRoutes } from '../src/modules/inbound/routes';
+import { MemoryRepository } from '../src/modules/inbound/repository';
+import { orang4DashboardRoutes } from '../src/modules/admin-gate/routes';
 import { createSupabaseQa } from './qa-supabase';
 
 async function main() {

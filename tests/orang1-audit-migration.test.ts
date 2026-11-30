@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { PostgresRepository } from '../src/modules/orang1-inbound/repository';
-import { InboundService } from '../src/modules/orang1-inbound/service';
+import { PostgresRepository } from '../src/modules/inbound/repository';
+import { InboundService } from '../src/modules/inbound/service';
 
 let migration: string;
 let verification: string;

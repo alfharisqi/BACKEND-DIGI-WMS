@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 import { addQaInboundAccount } from './inbound-session';
-import { PostgresRepository } from '../src/modules/orang1-inbound/repository';
+import { PostgresRepository } from '../src/modules/inbound/repository';
 
 export async function createSupabaseQa(expandedStatuses = false) {
   assert.equal(process.env.ORANG1_TEST_ISOLATED, '1', 'Explicit QA isolation required');

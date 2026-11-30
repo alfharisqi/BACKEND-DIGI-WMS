@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import Fastify from 'fastify';
 import { checkDatabaseConnection, db } from '../src/config/db';
 import { generateToken } from '../src/middleware/auth';
-import { outboundRoutes } from '../src/modules/orang2-inventory/outbound.routes';
+import { outboundRoutes } from '../src/modules/inventory/outbound.routes';
 
 const id = '06108017-dbb8-482d-9387-b48fcbcadb01';
 const tagId = '06108017-dbb8-482d-9387-b48fcbcadb02';

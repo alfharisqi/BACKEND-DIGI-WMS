@@ -28,8 +28,8 @@ test('Existing MQTT helper publishes only successful committed encoding over MQT
   const { initMqttClient } = await import('../src/config/mqtt');
   const client = initMqttClient();
   const { default: Fastify } = await import('fastify');
-  const { orang1InboundRoutes } = await import('../src/modules/orang1-inbound/routes');
-  const { MemoryRepository } = await import('../src/modules/orang1-inbound/repository');
+  const { orang1InboundRoutes } = await import('../src/modules/inbound/routes');
+  const { MemoryRepository } = await import('../src/modules/inbound/repository');
   const uuid = '18b635db-0ec3-41b1-a1ec-e15da1438ce2';
   const source = { products: [{ id: uuid, sku: 'MQTT-QA', name: 'MQTT QA', category: 'QA', price: 0, min_stock_alert: 0 }], tags: [], items: [], goods_receipts: [], stock_movements: [], gate_events: [] };
   const repository = new MemoryRepository(Object.assign(source, { users: [qaInboundActor] })), app = Fastify();

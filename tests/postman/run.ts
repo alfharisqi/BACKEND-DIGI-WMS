@@ -10,8 +10,8 @@ import net from 'node:net';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { Pool } from 'pg';
-import { orang1InboundRoutes } from '../../src/modules/orang1-inbound/routes';
-import { PostgresRepository } from '../../src/modules/orang1-inbound/repository';
+import { orang1InboundRoutes } from '../../src/modules/inbound/routes';
+import { PostgresRepository } from '../../src/modules/inbound/repository';
 import { addQaInboundAccount, qaInboundToken } from '../inbound-session';
 
 const root = path.resolve('tests/postman');

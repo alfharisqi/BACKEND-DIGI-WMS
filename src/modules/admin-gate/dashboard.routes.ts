@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { db, isPostgresConnected, memoryStore, getCalculatedLedgerStock } from '../../config/db';
 import { mqttClient } from '../../config/mqtt';
-import { getAggregatedStockByProduct } from '../orang2-inventory/stock.service';
+import { getAggregatedStockByProduct } from '../inventory/stock.service';
 
 export async function registerDashboardRoutes(app: FastifyInstance) {
   // 1. GET Status Kesehatan Server, PostgreSQL & Broker EMQX

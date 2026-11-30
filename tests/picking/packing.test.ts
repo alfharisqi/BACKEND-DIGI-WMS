@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { packingFields } from '../../src/modules/orang1-picking/contract';
+import { packingFields } from '../../src/modules/picking/contract';
 import { startPickingQa } from './qa';
 import { qaScenario } from './scenario';
 

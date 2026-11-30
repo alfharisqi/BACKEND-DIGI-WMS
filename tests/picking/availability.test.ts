@@ -4,8 +4,8 @@ import { after, before, test } from 'node:test';
 import Fastify from 'fastify';
 import jwt from 'jsonwebtoken';
 import type { Pool } from 'pg';
-import { PickingRepository } from '../../src/modules/orang1-picking/repository';
-import { orang1PickingRoutes } from '../../src/modules/orang1-picking/routes';
+import { PickingRepository } from '../../src/modules/picking/repository';
+import { orang1PickingRoutes } from '../../src/modules/picking/routes';
 
 const actorId = randomUUID();
 const productId = randomUUID();

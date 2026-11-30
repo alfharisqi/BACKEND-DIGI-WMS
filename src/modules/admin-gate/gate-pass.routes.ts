@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { db, isPostgresConnected, memoryStore } from '../../config/db';
 import { publishRealtimeEvent } from '../../config/mqtt';
 import { GateAuthorizationError, lockGateAuthorization, recordGateAuthorization } from '../gate-authorization';
-import { uuidPattern } from '../orang1-picking/contract';
+import { uuidPattern } from '../picking/contract';
 
 export async function registerGatePassRoutes(app: FastifyInstance) {
   // 10. GET Daftar Gate Pass (MVP 2 - Orang 4)

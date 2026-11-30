@@ -4,9 +4,9 @@ import { after, before, test, type TestContext } from 'node:test';
 import Fastify from 'fastify';
 import jwt from 'jsonwebtoken';
 import type { Pool } from 'pg';
-import { PackingRepository } from '../../src/modules/orang1-picking/packing';
-import { PickingRepository } from '../../src/modules/orang1-picking/repository';
-import { orang1PickingRoutes } from '../../src/modules/orang1-picking/routes';
+import { PackingRepository } from '../../src/modules/picking/packing';
+import { PickingRepository } from '../../src/modules/picking/repository';
+import { orang1PickingRoutes } from '../../src/modules/picking/routes';
 import { db } from '../../src/config/db';
 
 const orderId = randomUUID();
