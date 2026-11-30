@@ -1,6 +1,7 @@
 import type { MqttClient } from 'mqtt';
 import { db, isPostgresConnected, memoryStore } from './db';
 import { publishRealtimeEvent } from './mqtt';
+import { EPC_HEX_24_REGEX, normalizeEpc } from '../shared';
 
 export type HardwareSource = 'encoder' | 'pos' | 'picking' | 'gate';
 
@@ -12,15 +13,7 @@ export interface HardwareRfidInput {
   device_id?: string;
 }
 
-const EPC_CLEAN_REGEX = /^[0-9A-F]{24}$/;
-
-export function normalizeHardwareEpc(raw: unknown): string {
-  const cleaned = String(raw || '')
-    .trim()
-    .toUpperCase()
-    .replace(/[^0-9A-F]/g, '');
-  return cleaned;
-}
+export const normalizeHardwareEpc = normalizeEpc;
 
 async function handleHardwareGateRead(input: HardwareRfidInput) {
   const epc = normalizeHardwareEpc(input.epc);
@@ -154,7 +147,7 @@ async function handleHardwareGateRead(input: HardwareRfidInput) {
 
 export async function processHardwareRfidEvent(input: HardwareRfidInput) {
   const epc = normalizeHardwareEpc(input.epc);
-  if (!EPC_CLEAN_REGEX.test(epc)) {
+  if (!EPC_HEX_24_REGEX.test(epc)) {
     return { status: 'INVALID_EPC', epc, message: 'Format EPC harus 24 digit Hexadecimal.' };
   }
 

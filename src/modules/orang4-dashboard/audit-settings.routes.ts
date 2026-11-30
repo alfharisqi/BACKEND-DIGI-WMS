@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { db, isPostgresConnected, memoryStore } from '../../config/db';
 import { mqttClient, publishRealtimeEvent } from '../../config/mqtt';
 import { processHardwareRfidEvent, HardwareSource } from '../../config/hardwareMqttBridge';
+import { errorResponse, okResponse } from '../../shared';
 
 export async function registerAuditSettingsRoutes(app: FastifyInstance) {
   // 7. GET Riwayat Audit Log Keamanan Sistem
@@ -285,11 +286,9 @@ export async function registerAuditSettingsRoutes(app: FastifyInstance) {
     const body = (request.body as Record<string, unknown>) || {};
     const source = String(body.source || '').toLowerCase() as HardwareSource;
     if (!['encoder', 'pos', 'picking', 'gate'].includes(source)) {
-      return reply.status(400).send({
-        status: 'error',
-        success: false,
-        message: 'Parameter source wajib berupa encoder, pos, picking, atau gate.',
-      });
+      return reply
+        .status(400)
+        .send(errorResponse('Parameter source wajib berupa encoder, pos, picking, atau gate.'));
     }
     const result = await processHardwareRfidEvent({
       source,
@@ -299,9 +298,9 @@ export async function registerAuditSettingsRoutes(app: FastifyInstance) {
       device_id: body.device_id ? String(body.device_id) : undefined,
     });
     if (result.status === 'INVALID_EPC') {
-      return reply.status(400).send({ ...result, status: 'error', success: false });
+      return reply.status(400).send(errorResponse(result.message || 'EPC tidak valid.', result));
     }
-    return { status: 'ok', success: true, data: result };
+    return okResponse(result);
   });
 
   // 9. POST Tes Broadcast Pesan Real-time via EMQX MQTT
