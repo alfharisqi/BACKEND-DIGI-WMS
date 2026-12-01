@@ -116,40 +116,30 @@ app.get(
           p.name AS product_name,
           p.unit_price,
           sm.qty_change,
-          t.epc,
-          t.status AS tag_status,
-          (
-          EXISTS (
-            SELECT 1
-            FROM public.stock_movements rm
-            WHERE rm.movement_type = 'RETURN_RESTOCK'
-              AND rm.reference_doc = sm.reference_doc
-              AND rm.tag_id = sm.tag_id
-          )
-          OR
-          EXISTS (
-            SELECT 1
-            FROM public.pos_return_inspections pri
-            INNER JOIN public.sales s ON s.id = pri.sale_id
-            WHERE s.invoice_or_resi = sm.reference_doc
-              AND pri.tag_id = sm.tag_id
-              AND (
-                pri.inspection_result IN ('GOOD', 'DAMAGED')
-                OR pri.follow_up_result IS NOT NULL
-              )
-          )
-        ) AS already_returned
           sm.qty_label,
           b.box_code,
           COALESCE(t.epc, b.master_epc, sm.qty_label) AS epc,
           COALESCE(t.status, b.status, 'SHIPPED') AS tag_status,
           CASE
-            WHEN sm.tag_id IS NOT NULL THEN EXISTS (
-              SELECT 1
-              FROM public.stock_movements rm
-              WHERE rm.movement_type = 'RETURN_RESTOCK'
-                AND rm.reference_doc = sm.reference_doc
-                AND rm.tag_id = sm.tag_id
+            WHEN sm.tag_id IS NOT NULL THEN (
+              EXISTS (
+                SELECT 1
+                FROM public.stock_movements rm
+                WHERE rm.movement_type = 'RETURN_RESTOCK'
+                  AND rm.reference_doc = sm.reference_doc
+                  AND rm.tag_id = sm.tag_id
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM public.pos_return_inspections pri
+                INNER JOIN public.sales s ON s.id = pri.sale_id
+                WHERE s.invoice_or_resi = sm.reference_doc
+                  AND pri.tag_id = sm.tag_id
+                  AND (
+                    pri.inspection_result IN ('GOOD', 'DAMAGED')
+                    OR pri.follow_up_result IS NOT NULL
+                  )
+              )
             )
             ELSE FALSE
           END AS already_returned
