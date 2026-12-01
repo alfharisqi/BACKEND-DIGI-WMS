@@ -65,6 +65,14 @@ async function ensureAssetTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS epc TEXT;
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS location_code TEXT NOT NULL DEFAULT 'GUDANG-UTAMA';
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS pic_name TEXT NOT NULL DEFAULT 'Admin Gudang';
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'TERSEDIA';
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS acquisition_date DATE NOT NULL DEFAULT CURRENT_DATE;
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS acquisition_cost NUMERIC(14,2) NOT NULL DEFAULT 0;
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS useful_life_years INTEGER NOT NULL DEFAULT 5;
+    ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS salvage_value NUMERIC(14,2) NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS public.asset_loans (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       asset_id UUID NOT NULL REFERENCES public.assets(id) ON DELETE CASCADE,
@@ -184,7 +192,7 @@ export async function assetsRoutes(app: FastifyInstance) {
     }
     const assetCode =
       String(body.asset_code || '').trim().toUpperCase() ||
-      `AST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+      `AST-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const category = String(body.category || 'Operasional Gudang').trim();
     const epc = body.epc ? String(body.epc).trim().toUpperCase() : null;
     const locationCode = String(body.location_code || 'GUDANG-UTAMA').trim();
@@ -217,7 +225,10 @@ export async function assetsRoutes(app: FastifyInstance) {
         );
         return reply.status(201).send(okResponse(res.rows[0], 'Aset berhasil didaftarkan.'));
       } catch (err: any) {
-        return reply.status(409).send(errorResponse(err?.message || 'Kode aset sudah terdaftar.'));
+        if (err?.code === '23505') {
+          return reply.status(409).send(errorResponse('Kode aset atau EPC sudah terdaftar.'));
+        }
+        return reply.status(500).send(errorResponse(err?.message || 'Gagal mendaftarkan aset.'));
       }
     }
 
