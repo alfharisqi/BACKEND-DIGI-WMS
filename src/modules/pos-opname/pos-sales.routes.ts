@@ -170,29 +170,77 @@ app.get(
       const gatePassCode = gatePassRes.rows[0]?.pass_code ?? null;
 
       if (responseItems.length === 0 && pickingStatus) {
-        const pickingItemsResult = await db.query(
+        const scannedPickingItems = await db.query(
           `
           SELECT
-            CONCAT(o.id, ':', pol.product_id) AS id,
-            pol.product_id,
+            ps.id AS movement_id,
+            ps.tag_id,
+            ps.product_id,
             p.sku,
             p.name AS product_name,
             p.unit_price,
-            -pol.requested_qty AS qty_change,
-            CONCAT(pol.requested_qty, ' UNIT (Picking & Packing)') AS qty_label,
+            -1 AS qty_change,
+            '1 UNIT (Picking & Packing)' AS qty_label,
             NULL AS box_code,
-            CONCAT('PICKING:', o.status) AS epc,
-            o.status AS tag_status,
-            FALSE AS already_returned
+            t.epc,
+            t.status AS tag_status,
+            (
+              EXISTS (
+                SELECT 1
+                FROM public.stock_movements rm
+                WHERE rm.movement_type = 'RETURN_RESTOCK'
+                  AND rm.reference_doc = o.order_number
+                  AND rm.tag_id = ps.tag_id
+              )
+              OR EXISTS (
+                SELECT 1
+                FROM public.pos_return_inspections pri
+                INNER JOIN public.sales s ON s.id = pri.sale_id
+                WHERE s.invoice_or_resi = o.order_number
+                  AND pri.tag_id = ps.tag_id
+                  AND (
+                    pri.inspection_result IN ('GOOD', 'DAMAGED')
+                    OR pri.follow_up_result IS NOT NULL
+                  )
+              )
+            ) AS already_returned
           FROM public.picking_orders o
-          INNER JOIN public.picking_order_lines pol ON pol.order_id = o.id
-          INNER JOIN public.products p ON p.id = pol.product_id
+          INNER JOIN public.picking_scans ps ON ps.order_id = o.id AND ps.released_at IS NULL
+          INNER JOIN public.tags t ON t.id = ps.tag_id
+          INNER JOIN public.products p ON p.id = ps.product_id
           WHERE o.order_number = $1
-          ORDER BY p.sku ASC
+          ORDER BY ps.epc ASC
           `,
           [invoice_no]
         );
-        responseItems = pickingItemsResult.rows;
+
+        if (scannedPickingItems.rows.length > 0) {
+          responseItems = scannedPickingItems.rows;
+        } else {
+          const pickingItemsResult = await db.query(
+            `
+            SELECT
+              CONCAT(o.id, ':', pol.product_id) AS id,
+              pol.product_id,
+              p.sku,
+              p.name AS product_name,
+              p.unit_price,
+              -pol.requested_qty AS qty_change,
+              CONCAT(pol.requested_qty, ' UNIT (Picking & Packing)') AS qty_label,
+              NULL AS box_code,
+              CONCAT('PICKING:', o.status) AS epc,
+              o.status AS tag_status,
+              FALSE AS already_returned
+            FROM public.picking_orders o
+            INNER JOIN public.picking_order_lines pol ON pol.order_id = o.id
+            INNER JOIN public.products p ON p.id = pol.product_id
+            WHERE o.order_number = $1
+            ORDER BY p.sku ASC
+            `,
+            [invoice_no]
+          );
+          responseItems = pickingItemsResult.rows;
+        }
       }
 
       return reply.send({

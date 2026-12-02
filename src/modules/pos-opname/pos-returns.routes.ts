@@ -65,7 +65,7 @@ export async function registerPosReturnsRoutes(app: FastifyInstance) {
       try {
 
 
-        // Pastikan EPC tercatat dalam transaksi tersebut.
+        // Pastikan EPC tercatat dalam transaksi tersebut (POS langsung atau POS via Picking & Packing).
         const itemResult = await db.query(
           `
           SELECT
@@ -77,6 +77,18 @@ export async function registerPosReturnsRoutes(app: FastifyInstance) {
           INNER JOIN public.tags t ON t.id = sm.tag_id
           WHERE sm.movement_type = 'POS_SALE'
             AND sm.reference_doc = $1
+            AND t.epc = $2
+          UNION ALL
+          SELECT
+            ps.tag_id,
+            ps.product_id,
+            p.sku,
+            t.epc
+          FROM public.picking_orders o
+          INNER JOIN public.picking_scans ps ON ps.order_id = o.id AND ps.released_at IS NULL
+          INNER JOIN public.tags t ON t.id = ps.tag_id
+          INNER JOIN public.products p ON p.id = ps.product_id
+          WHERE o.order_number = $1
             AND t.epc = $2
           LIMIT 1
           `,
@@ -124,6 +136,36 @@ export async function registerPosReturnsRoutes(app: FastifyInstance) {
             INNER JOIN public.tags t ON t.id = sm.tag_id
             WHERE sm.movement_type = 'POS_SALE'
               AND sm.reference_doc = $1
+            UNION ALL
+            SELECT
+              ps.tag_id,
+              t.epc,
+              t.status AS tag_status,
+              (
+                EXISTS (
+                  SELECT 1
+                  FROM public.stock_movements rm
+                  WHERE rm.movement_type = 'RETURN_RESTOCK'
+                    AND rm.reference_doc = o.order_number
+                    AND rm.tag_id = ps.tag_id
+                )
+                OR EXISTS (
+                  SELECT 1
+                  FROM public.pos_return_inspections pri
+                  WHERE pri.sale_id = (
+                    SELECT s.id
+                    FROM public.sales s
+                    WHERE s.invoice_or_resi = o.order_number
+                      AND s.order_type = 'POS'
+                    LIMIT 1
+                  )
+                  AND pri.tag_id = ps.tag_id
+                )
+              ) AS already_returned
+            FROM public.picking_orders o
+            INNER JOIN public.picking_scans ps ON ps.order_id = o.id AND ps.released_at IS NULL
+            INNER JOIN public.tags t ON t.id = ps.tag_id
+            WHERE o.order_number = $1
           `,
           [invoiceNo]
         );
@@ -307,7 +349,36 @@ if (
             INNER JOIN public.tags t ON t.id = sm.tag_id
             WHERE sm.movement_type = 'POS_SALE'
               AND sm.reference_doc = $1
-              FOR UPDATE OF t
+            UNION ALL
+            SELECT
+              ps.tag_id,
+              t.epc,
+              t.status AS tag_status,
+              (
+                EXISTS (
+                  SELECT 1
+                  FROM public.stock_movements rm
+                  WHERE rm.movement_type = 'RETURN_RESTOCK'
+                    AND rm.reference_doc = o.order_number
+                    AND rm.tag_id = ps.tag_id
+                )
+                OR EXISTS (
+                  SELECT 1
+                  FROM public.pos_return_inspections pri
+                  WHERE pri.sale_id = (
+                    SELECT s.id
+                    FROM public.sales s
+                    WHERE s.invoice_or_resi = o.order_number
+                      AND s.order_type = 'POS'
+                    LIMIT 1
+                  )
+                  AND pri.tag_id = ps.tag_id
+                )
+              ) AS already_returned
+            FROM public.picking_orders o
+            INNER JOIN public.picking_scans ps ON ps.order_id = o.id AND ps.released_at IS NULL
+            INNER JOIN public.tags t ON t.id = ps.tag_id
+            WHERE o.order_number = $1
             `,
             [invoiceNo]
           );
