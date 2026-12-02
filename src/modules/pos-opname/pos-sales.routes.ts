@@ -162,7 +162,8 @@ app.get(
         const pickingItemsResult = await db.query(
           `
           SELECT
-            pol.id,
+            CONCAT(o.id, ':', pol.product_id) AS id,
+            pol.product_id,
             p.sku,
             p.name AS product_name,
             p.unit_price,
