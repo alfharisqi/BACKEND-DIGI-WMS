@@ -156,11 +156,38 @@ app.get(
         [invoice_no]
       );
 
+      let responseItems = itemsResult.rows;
+
+      if (responseItems.length === 0) {
+        const pickingItemsResult = await db.query(
+          `
+          SELECT
+            pol.id,
+            p.sku,
+            p.name AS product_name,
+            p.unit_price,
+            -pol.requested_qty AS qty_change,
+            CONCAT(pol.requested_qty, ' UNIT (Picking & Packing)') AS qty_label,
+            NULL AS box_code,
+            CONCAT('PICKING:', o.status) AS epc,
+            o.status AS tag_status,
+            FALSE AS already_returned
+          FROM public.picking_orders o
+          INNER JOIN public.picking_order_lines pol ON pol.order_id = o.id
+          INNER JOIN public.products p ON p.id = pol.product_id
+          WHERE o.order_number = $1
+          ORDER BY p.sku ASC
+          `,
+          [invoice_no]
+        );
+        responseItems = pickingItemsResult.rows;
+      }
+
       return reply.send({
         success: true,
         data: {
           invoice: saleResult.rows[0],
-          items: itemsResult.rows,
+          items: responseItems,
         },
       });
     } catch (error) {
@@ -348,6 +375,7 @@ app.get(
       const body = (request.body ?? {}) as {
         customer_name?: string;
         payment?: string;
+        fulfillment_mode?: string;
         items?: Array<{
           epc?: string;
           epcs?: string[];
@@ -357,6 +385,10 @@ app.get(
 
       const customerName = body.customer_name?.trim();
       const payment = body.payment?.toUpperCase();
+      const fulfillmentMode =
+        String(body.fulfillment_mode || 'DIRECT_GATE_PASS').toUpperCase() === 'PICKING_PACKING'
+          ? 'PICKING_PACKING'
+          : 'DIRECT_GATE_PASS';
 
       if (!customerName) {
         return reply.code(400).send({
@@ -590,6 +622,79 @@ app.get(
         );
 
         const sale = saleResult.rows[0];
+
+        let pickingOrderId: string | null = null;
+
+        if (fulfillmentMode === 'PICKING_PACKING') {
+          const productQtyMap = new Map<string, number>();
+          for (const item of itemRows) {
+            productQtyMap.set(item.product_id, (productQtyMap.get(item.product_id) || 0) + 1);
+          }
+          for (const b of boxRows) {
+            const boxQty = Number(b.qty_per_box || 0);
+            if (boxQty > 0) {
+              productQtyMap.set(b.product_id, (productQtyMap.get(b.product_id) || 0) + boxQty);
+            }
+          }
+
+          const pickingOrderRes = await client.query<{ id: string }>(
+            `INSERT INTO public.picking_orders (order_number, status)
+             VALUES ($1, 'MENUNGGU_PICKING')
+             RETURNING id`,
+            [invoiceNo]
+          );
+          pickingOrderId = pickingOrderRes.rows[0]?.id ?? null;
+
+          const productIds = Array.from(productQtyMap.keys());
+          const quantities = Array.from(productQtyMap.values());
+          if (pickingOrderId && productIds.length > 0) {
+            await client.query(
+              `INSERT INTO public.picking_order_lines (order_id, product_id, requested_qty)
+               SELECT $1::uuid, line.product_id, line.quantity
+               FROM unnest($2::uuid[], $3::int[]) AS line(product_id, quantity)`,
+              [pickingOrderId, productIds, quantities]
+            );
+          }
+
+          await client.query('COMMIT');
+          committed = true;
+
+          return reply.code(201).send({
+            success: true,
+            message: 'Checkout berhasil. Order diteruskan ke Picking & Packing.',
+            data: {
+              invoice_no: invoiceNo,
+              sale_id: sale.id,
+              customer_name: customerName,
+              total_items: totalQty,
+              total_amount: totalAmount,
+              payment_method: payment,
+              payment_status: 'PAID',
+              fulfillment_mode: 'PICKING_PACKING',
+              picking_order_id: pickingOrderId,
+              picking_order_number: invoiceNo,
+              items: [
+                ...itemRows.map((item) => ({
+                  epc: item.epc,
+                  sku: item.sku,
+                  product_name: item.product_name,
+                  price: Number(item.unit_price),
+                  rack_code: item.rack_code,
+                })),
+                ...boxRows.map((b) => ({
+                  epc: b.master_epc,
+                  box_code: b.box_code,
+                  qty_per_box: Number(b.qty_per_box),
+                  sku: b.sku,
+                  product_name: b.product_name,
+                  price: Number(b.unit_price),
+                  rack_code: b.rack_code || 'INB01',
+                })),
+              ],
+              gate_pass: null,
+            },
+          });
+        }
 
         // Catat pengurangan stok melalui ledger (item satuan).
         for (const item of itemRows) {
