@@ -1058,10 +1058,15 @@ export async function outboundRoutes(app: FastifyInstance) {
 
       await client.query("SET LOCAL lock_timeout = '5s'");
       const posSale = await lockShipmentSource(client, source);
+      const excludedOrderIds = source.type === 'PICKING_ORANG1'
+        ? source.order_ids
+        : source.type === 'OUTBOUND_PICKING'
+          ? [source.order_id]
+          : [];
       const pickingReference = await client.query(`
         SELECT 1 FROM public.picking_orders
-        WHERE $1 IN (order_number, 'RESI-' || order_number) AND id IS DISTINCT FROM $2::uuid LIMIT 1`,
-      [invoice, source.type === 'PICKING_ORANG1' ? source.order_id : null]);
+        WHERE $1 IN (order_number, 'RESI-' || order_number) AND NOT (id = ANY($2::uuid[])) LIMIT 1`,
+      [invoice, excludedOrderIds]);
       if (pickingReference.rowCount) throw new HandoffError(409, 'Nomor resi merujuk ke order Picking lain.');
 
       // 4. Kunci seluruh barang yang akan dikirim.

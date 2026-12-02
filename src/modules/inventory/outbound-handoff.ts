@@ -1,7 +1,8 @@
 import type { PoolClient } from 'pg';
 
 export type ShipmentSource =
-  | { type: 'PICKING_ORANG1' | 'OUTBOUND_PICKING'; order_id: string }
+  | { type: 'PICKING_ORANG1'; order_id: string; order_ids: string[] }
+  | { type: 'OUTBOUND_PICKING'; order_id: string }
   | { type: 'POS'; sale_id: string }
   | { type: 'STOK_BEBAS'; authorization_id?: string };
 
@@ -19,7 +20,25 @@ export function shipmentSource(input: unknown): ShipmentSource {
   }
   const source = input as Record<string, unknown>;
   const type = source.type;
-  if ((type === 'PICKING_ORANG1' || type === 'OUTBOUND_PICKING') && typeof source.order_id === 'string' && uuid.test(source.order_id)) {
+  if (type === 'PICKING_ORANG1') {
+    if (Array.isArray(source.order_ids) && source.order_ids.length > 0) {
+      const validIds = Array.from(
+        new Set(
+          source.order_ids
+            .filter((id): id is string => typeof id === 'string' && uuid.test(id))
+            .map((id) => id.toLowerCase())
+        )
+      ).sort();
+      if (validIds.length === source.order_ids.length && validIds.length > 0) {
+        return { type, order_id: validIds[0], order_ids: validIds };
+      }
+    }
+    if (typeof source.order_id === 'string' && uuid.test(source.order_id)) {
+      const id = source.order_id.toLowerCase();
+      return { type, order_id: id, order_ids: [id] };
+    }
+  }
+  if (type === 'OUTBOUND_PICKING' && typeof source.order_id === 'string' && uuid.test(source.order_id)) {
     return { type, order_id: source.order_id.toLowerCase() };
   }
   if (type === 'POS' && typeof source.sale_id === 'string' && uuid.test(source.sale_id)) {
@@ -92,16 +111,27 @@ export async function lockShipmentSource(client: PoolClient, source: ShipmentSou
     if (!sale) throw new HandoffError(409, 'Penjualan POS tidak ditemukan atau belum dibayar.');
     return sale;
   }
-  const table = source.type === 'PICKING_ORANG1' ? 'picking_orders' : 'outbound_picking_orders';
+  if (source.type === 'PICKING_ORANG1') {
+    const { rows: orders } = await client.query<{ id: string; status: string }>(
+      `SELECT id, status FROM public.picking_orders WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`,
+      [source.order_ids]
+    );
+    if (orders.length !== source.order_ids.length || orders.some((o) => o.status !== 'SIAP_PACKING')) {
+      throw new HandoffError(409, 'Order sumber tidak siap diproses untuk Pengiriman.');
+    }
+    const { rows: packings } = await client.query<{ order_id: string }>(
+      `SELECT order_id FROM public.picking_packing WHERE order_id = ANY($1::uuid[]) AND status = 'SELESAI_PACKING'`,
+      [source.order_ids]
+    );
+    if (packings.length !== source.order_ids.length) {
+      throw new HandoffError(409, 'Packing order sumber belum selesai.');
+    }
+    return null;
+  }
   const { rows: [order] } = await client.query<{ status: string }>(
-    `SELECT status FROM public.${table} WHERE id = $1 FOR UPDATE`, [source.order_id]);
+    `SELECT status FROM public.outbound_picking_orders WHERE id = $1 FOR UPDATE`, [source.order_id]);
   if (order?.status !== 'SIAP_PACKING') {
     throw new HandoffError(409, 'Order sumber tidak siap diproses untuk Pengiriman.');
-  }
-  if (source.type === 'PICKING_ORANG1') {
-    const { rowCount } = await client.query(`
-      SELECT 1 FROM public.picking_packing WHERE order_id = $1 AND status = 'SELESAI_PACKING'`, [source.order_id]);
-    if (rowCount !== 1) throw new HandoffError(409, 'Packing order sumber belum selesai.');
   }
   return null;
 }
@@ -153,7 +183,7 @@ export async function validateShipmentItems(client: PoolClient, source: Shipment
     if (state && !state.already_handed_off && state.latest_movement !== 'OUTBOUND_SHIPMENT') {
       switch (source.type) {
         case 'PICKING_ORANG1':
-          valid = reserved && state.picking_owner === source.order_id && !state.outbound_owner
+          valid = reserved && !!state.picking_owner && source.order_ids.includes(state.picking_owner) && !state.outbound_owner
             && state.latest_movement !== 'POS_SALE';
           break;
         case 'OUTBOUND_PICKING':
@@ -187,11 +217,15 @@ export async function validateShipmentItems(client: PoolClient, source: Shipment
   }
 
   if ('order_id' in source) {
-    const links = source.type === 'PICKING_ORANG1'
-      ? 'public.picking_scans WHERE order_id = $1 AND released_at IS NULL'
-      : 'public.outbound_picking_items WHERE order_id = $1 AND is_scanned';
-    const { rows: members } = await client.query<{ tag_id: string; item_id: string; epc: string }>(
-      `SELECT tag_id, item_id, epc FROM ${links} AND tag_id = ANY($2::uuid[])`, [source.order_id, tagIds]);
+    const { rows: members } = source.type === 'PICKING_ORANG1'
+      ? await client.query<{ tag_id: string; item_id: string; epc: string }>(
+          `SELECT tag_id, item_id, epc FROM public.picking_scans WHERE order_id = ANY($1::uuid[]) AND released_at IS NULL AND tag_id = ANY($2::uuid[])`,
+          [source.order_ids, tagIds]
+        )
+      : await client.query<{ tag_id: string; item_id: string; epc: string }>(
+          `SELECT tag_id, item_id, epc FROM public.outbound_picking_items WHERE order_id = $1 AND is_scanned AND tag_id = ANY($2::uuid[])`,
+          [source.order_id, tagIds]
+        );
     const byTag = new Map(members.map(member => [member.tag_id, member]));
     if (items.some(item => byTag.get(item.tag_id)?.item_id !== item.item_id || byTag.get(item.tag_id)?.epc !== item.epc)) {
       throw new HandoffError(409, 'EPC yang dipilih tidak cocok dengan histori scan order sumber.');
