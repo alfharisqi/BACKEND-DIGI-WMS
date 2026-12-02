@@ -158,7 +158,18 @@ app.get(
 
       let responseItems = itemsResult.rows;
 
-      if (responseItems.length === 0) {
+      const pickingOrderRes = await db.query(
+        `SELECT status FROM public.picking_orders WHERE order_number = $1 LIMIT 1`,
+        [invoice_no]
+      );
+      const pickingStatus = pickingOrderRes.rows[0]?.status ?? null;
+      const gatePassRes = await db.query(
+        `SELECT pass_code FROM public.gate_passes WHERE reference_resi = $1 ORDER BY created_at DESC LIMIT 1`,
+        [invoice_no]
+      );
+      const gatePassCode = gatePassRes.rows[0]?.pass_code ?? null;
+
+      if (responseItems.length === 0 && pickingStatus) {
         const pickingItemsResult = await db.query(
           `
           SELECT
@@ -187,7 +198,12 @@ app.get(
       return reply.send({
         success: true,
         data: {
-          invoice: saleResult.rows[0],
+          invoice: {
+            ...saleResult.rows[0],
+            fulfillment_mode: pickingStatus ? 'PICKING_PACKING' : 'DIRECT_GATE_PASS',
+            picking_status: pickingStatus,
+            gate_pass_code: gatePassCode,
+          },
           items: responseItems,
         },
       });
